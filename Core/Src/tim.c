@@ -83,7 +83,7 @@ void MX_TIM2_Init(void)
 
   /* USER CODE END TIM2_Init 1 */
   htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 7199;
+  htim2.Init.Prescaler = 179;             /* 原来是 7199：72MHz/7200/1000 = 10Hz，方案 8.2 改成 400Hz */
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim2.Init.Period = 999;
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -119,6 +119,8 @@ void MX_TIM2_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN TIM2_Init 2 */
+  /* 注意：Prescaler 已手动从 7199 改成 179（10Hz -> 400Hz，方案 8.2）。
+     以后在 CubeMX 里重新生成代码前，先把 TIM2 的 Prescaler 也改成 179，否则会被改回 10Hz。 */
   HAL_TIM_Base_Start(&htim2);
 	HAL_TIM_PWM_Start(&htim2,TIM_CHANNEL_1);
 	HAL_TIM_PWM_Start(&htim2,TIM_CHANNEL_2);

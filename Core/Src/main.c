@@ -72,6 +72,8 @@
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
+static float dtMeasure(void);
+
 
 /* USER CODE END PFP */
 
@@ -87,7 +89,8 @@ void SystemClock_Config(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-	uint8_t tmp_buf[33];
+	uint8_t  tmp_buf[33] = {0};          /* 上电先清零，防止用栈垃圾算油门（方案 9.2） */
+	uint32_t last_slow_ms = 0;           /* 10Hz 慢任务的时间戳 */
 
   /* USER CODE END 1 */
 
@@ -115,6 +118,11 @@ int main(void)
   MX_TIM1_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
+	/* 用 DWT 周期计数器做 dt 的时基（方案 8.5），不需要调试器，软件置 TRCENA 就行 */
+	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+	DWT->CYCCNT = 0;
+	DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;
+
 
 	// Initialize NRF24L01 wireless module
 	NRF24L01_Init();
@@ -145,49 +153,35 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-		HAL_Delay(10); // Control loop delay (Note: Should be replaced with timer interrupt for better real-time performance)
-    
-		// Receive data from NRF24L01
-		if( 0 == NRF24L01_RxPacket(tmp_buf) )
-		{
-			tmp_buf[32] = 0; // String terminator
-			printf("NRF24L01 module received data: %s\r\n", tmp_buf);
-		}
-		
-		// Parse received data: Convert 2 bytes to 1 16-bit value for each channel
-		received_data[0] = (tmp_buf[0]<<8) | tmp_buf[1]; // Throttle channel
-		received_data[1] = (tmp_buf[2]<<8) | tmp_buf[3]; // Roll channel
-		received_data[2] = (tmp_buf[4]<<8) | tmp_buf[5]; // Pitch channel
-		received_data[3] = (tmp_buf[6]<<8) | tmp_buf[7]; // Yaw channel
+		HAL_Delay(10);
 
-		// Parse PID parameters (each parameter is divided by 10.0 to get float value)
-		received_pid_data[0] = tmp_buf[8]/10.0;  // Inner loop Kp
-		received_pid_data[1] = tmp_buf[9]/10.0;  // Inner loop Ki
-		received_pid_data[2] = tmp_buf[10]/10.0; // Inner loop Kd
-		received_pid_data[3] = tmp_buf[11]/10.0; // Outer loop Kp
-		received_pid_data[4] = tmp_buf[12]/10.0; // Outer loop Ki
-		received_pid_data[5] = tmp_buf[13]/10.0; // Outer loop Kd
-		
-		// Read attitude angles from DMP (must use while loop to ensure successful reading)
-		while(mpu_dmp_get_data(&pitch, &roll, &yaw))
+		/* 只在收到新包时解析；没收到就保持上一包，从来没有包时 rc_valid=0，电机不会转（方案 9.2） */
+		if (NRF24L01_RxPacket(tmp_buf) == 0)
 		{
-			// Wait for DMP data ready
+			remoteParse(tmp_buf);
 		}
-		
-		// Read accelerometer and gyroscope raw data
-		MPU_Get_Accelerometer(&aacx, &aacy, &aacz); // Get accelerometer raw data
-		MPU_Get_Gyroscope(&gyrox, &gyroy, &gyroz);  // Get gyroscope raw data
-		
-		// Uncomment for debugging: Print attitude angles every 1 second
-		// printf("Roll:%.1f deg  Pitch:%.1f deg  Yaw:%.1f deg\r\n", roll, pitch, yaw);
-				
-		// Execute PID control algorithm
-		remoteMath();
-		
-		// Motor mixing control and output PWM
+
+		/* 只取一次姿态，不再 while 死等；数据断了由 remote.c 的失效保护停机（方案 9.3.3） */
+		if (mpu_dmp_get_data(&pitch, &roll, &yaw) == 0)
+		{
+			remoteNotifyImu();
+		}
+
+		/* 原始数据：内环角速度用（方案 9.3.5 之后可以换成 FIFO 里的 cal gyro） */
+		MPU_Get_Accelerometer(&aacx, &aacy, &aacz);
+		MPU_Get_Gyroscope(&gyrox, &gyroy, &gyroz);
+
+		/* 10Hz 慢任务：解锁状态机 */
+		if ((uint32_t)(HAL_GetTick() - last_slow_ms) >= 100)
+		{
+			last_slow_ms = HAL_GetTick();
+			stateTask();
+		}
+
+		/* PID 解算与输出 */
+		remoteMath(dtMeasure());
 		motorControl();
-		
-}
+  }
 
   /* USER CODE END 3 */
 }
@@ -232,6 +226,24 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+/* dt 采样：DWT 的 32 位周期计数器，59.6s 回绕一次，无符号相减自动处理回绕 */
+static float dtMeasure(void)
+{
+	static uint32_t last_cyc = 0;
+	uint32_t        now_cyc  = DWT->CYCCNT;
+	float           dt       = (float)(now_cyc - last_cyc) / (float)SystemCoreClock;
+
+	last_cyc = now_cyc;
+
+	/* DWT 没起来（CYCCNT 恒为 0）或者循环被长任务打断时，退回标称 10ms */
+	if (dt < 0.002f || dt > 0.05f)
+	{
+		dt = 0.01f;
+	}
+
+	return dt;
+}
+
 
 /* USER CODE END 4 */
 
