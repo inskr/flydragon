@@ -190,7 +190,7 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 
 /* USER CODE BEGIN 1 */
 
-//重定向printf函数
+//閲嶅畾鍚憄rintf鍑芥暟
 //int fputc(int ch, FILE *f)
 // 
 //{

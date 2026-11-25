@@ -1,64 +1,64 @@
 #include "nrf24L01.h"
 #include "spi.h"
  
-const uint8_t TX_ADDRESS[TX_ADR_WIDTH]={0x34,0x43,0x10,0x10,0x01}; //·¢ËÍµØÖ·
-const uint8_t RX_ADDRESS[RX_ADR_WIDTH]={0x34,0x43,0x10,0x10,0x01}; //½ÓÊÕµØÖ·
+const uint8_t TX_ADDRESS[TX_ADR_WIDTH]={0x34,0x43,0x10,0x10,0x01}; //å‘é€åœ°å€
+const uint8_t RX_ADDRESS[RX_ADR_WIDTH]={0x34,0x43,0x10,0x10,0x01}; //æŽ¥æ”¶åœ°å€
  
  
-//Õë¶ÔNRF24L01ÐÞ¸ÄSPI2Çý¶¯
+//é’ˆå¯¹NRF24L01ä¿®æ”¹SPI2é©±åŠ¨
 void NRF24L01_SPI_Init(void)
 {
-    __HAL_SPI_DISABLE(&hspi2);               //ÏÈ¹Ø±ÕSPI2
-    hspi2.Init.CLKPolarity=SPI_POLARITY_LOW; //´®ÐÐÍ¬²½Ê±ÖÓµÄ¿ÕÏÐ×´Ì¬ÎªµÍµçÆ½
-    hspi2.Init.CLKPhase=SPI_PHASE_1EDGE;     //´®ÐÐÍ¬²½Ê±ÖÓµÄµÚ1¸öÌø±äÑØ£¨ÉÏÉý»òÏÂ½µ£©Êý¾Ý±»²ÉÑù
+    __HAL_SPI_DISABLE(&hspi2);               //å…ˆå…³é—­SPI2
+    hspi2.Init.CLKPolarity=SPI_POLARITY_LOW; //ä¸²è¡ŒåŒæ­¥æ—¶é’Ÿçš„ç©ºé—²çŠ¶æ€ä¸ºä½Žç”µå¹³
+    hspi2.Init.CLKPhase=SPI_PHASE_1EDGE;     //ä¸²è¡ŒåŒæ­¥æ—¶é’Ÿçš„ç¬¬1ä¸ªè·³å˜æ²¿ï¼ˆä¸Šå‡æˆ–ä¸‹é™ï¼‰æ•°æ®è¢«é‡‡æ ·
     HAL_SPI_Init(&hspi2);
-    __HAL_SPI_ENABLE(&hspi2);                //Ê¹ÄÜSPI2
+    __HAL_SPI_ENABLE(&hspi2);                //ä½¿èƒ½SPI2
 }
  
-//³õÊ¼»¯24L01µÄIO¿Ú
+//åˆå§‹åŒ–24L01çš„IOå£
 void NRF24L01_Init(void)
 {
     GPIO_InitTypeDef GPIO_Initure;
-    __HAL_RCC_GPIOA_CLK_ENABLE();			//¿ªÆôGPIOAÊ±ÖÓ
-//    __HAL_RCC_GPIOB_CLK_ENABLE();			//¿ªÆôGPIOBÊ±ÖÓ
+    __HAL_RCC_GPIOA_CLK_ENABLE();			//å¼€å¯GPIOAæ—¶é’Ÿ
+//    __HAL_RCC_GPIOB_CLK_ENABLE();			//å¼€å¯GPIOBæ—¶é’Ÿ
     
      
-//	//GPIOB1,2ÍÆÍìÊä³ö
+//	//GPIOB1,2æŽ¨æŒ½è¾“å‡º
 //    GPIO_Initure.Pin=GPIO_PIN_1|GPIO_PIN_2;	//PB1,2
-//    GPIO_Initure.Mode=GPIO_MODE_OUTPUT_PP;  //Êä³ö
-//    HAL_GPIO_Init(GPIOB,&GPIO_Initure);     //³õÊ¼»¯
+//    GPIO_Initure.Mode=GPIO_MODE_OUTPUT_PP;  //è¾“å‡º
+//    HAL_GPIO_Init(GPIOB,&GPIO_Initure);     //åˆå§‹åŒ–
 	
-	//GPIOA.4ÉÏÀ­ÊäÈë
+	//GPIOA.4ä¸Šæ‹‰è¾“å…¥
 		GPIO_Initure.Pin=NRF24L01_IRQ_PIN;							//PA4
-		GPIO_Initure.Mode=GPIO_MODE_INPUT;      	//ÊäÈë
-		HAL_GPIO_Init(GPIOA,&GPIO_Initure);     	//³õÊ¼»¯
+		GPIO_Initure.Mode=GPIO_MODE_INPUT;      	//è¾“å…¥
+		HAL_GPIO_Init(GPIOA,&GPIO_Initure);     	//åˆå§‹åŒ–
 			
-//		MX_SPI2_Init();    		              			//³õÊ¼»¯SPI2
-		NRF24L01_SPI_Init();                			//Õë¶ÔNRFµÄÌØµãÐÞ¸ÄSPIµÄÉèÖÃ
-		NRF24L01_CE_LOW(); 			            			//Ê¹ÄÜ24L01
-		NRF24L01_SPI_CS_DISABLE();			    			//SPIÆ¬Ñ¡È¡Ïû	 		 	 
+//		MX_SPI2_Init();    		              			//åˆå§‹åŒ–SPI2
+		NRF24L01_SPI_Init();                			//é’ˆå¯¹NRFçš„ç‰¹ç‚¹ä¿®æ”¹SPIçš„è®¾ç½®
+		NRF24L01_CE_LOW(); 			            			//ä½¿èƒ½24L01
+		NRF24L01_SPI_CS_DISABLE();			    			//SPIç‰‡é€‰å–æ¶ˆ	 		 	 
 }
  
 /**
-	*SPIËÙ¶ÈÉèÖÃº¯Êý
-  *SPIËÙ¶È=fAPB1/·ÖÆµÏµÊý
+	*SPIé€Ÿåº¦è®¾ç½®å‡½æ•°
+  *SPIé€Ÿåº¦=fAPB1/åˆ†é¢‘ç³»æ•°
   *@ref SPI_BaudRate_Prescaler:SPI_BAUDRATEPRESCALER_2~SPI_BAUDRATEPRESCALER_2 256
-	*fAPB1Ê±ÖÓÒ»°ãÎª42Mhz£º
+	*fAPB1æ—¶é’Ÿä¸€èˆ¬ä¸º42Mhzï¼š
 	*/
 static void SPI2_SetSpeed(uint8_t SPI_BaudRatePrescaler)
 {
-    assert_param(IS_SPI_BAUDRATE_PRESCALER(SPI_BaudRatePrescaler));//ÅÐ¶ÏÓÐÐ§ÐÔ
-    __HAL_SPI_DISABLE(&hspi2);            //¹Ø±ÕSPI
-    hspi2.Instance->CR1&=0XFFC7;          //Î»3-5ÇåÁã£¬ÓÃÀ´ÉèÖÃ²¨ÌØÂÊ
-    hspi2.Instance->CR1|=SPI_BaudRatePrescaler;//ÉèÖÃSPIËÙ¶È
-    __HAL_SPI_ENABLE(&hspi2);             //Ê¹ÄÜSPI
+    assert_param(IS_SPI_BAUDRATE_PRESCALER(SPI_BaudRatePrescaler));//åˆ¤æ–­æœ‰æ•ˆæ€§
+    __HAL_SPI_DISABLE(&hspi2);            //å…³é—­SPI
+    hspi2.Instance->CR1&=0XFFC7;          //ä½3-5æ¸…é›¶ï¼Œç”¨æ¥è®¾ç½®æ³¢ç‰¹çŽ‡
+    hspi2.Instance->CR1|=SPI_BaudRatePrescaler;//è®¾ç½®SPIé€Ÿåº¦
+    __HAL_SPI_ENABLE(&hspi2);             //ä½¿èƒ½SPI
 }
  
 /**
-  * º¯Êý¹¦ÄÜ: Íù´®ÐÐFlash¶ÁÈ¡Ð´ÈëÒ»¸ö×Ö½ÚÊý¾Ý²¢½ÓÊÕÒ»¸ö×Ö½ÚÊý¾Ý
-  * ÊäÈë²ÎÊý: byte£º´ý·¢ËÍÊý¾Ý
-  * ·µ »Ø Öµ: uint8_t£º½ÓÊÕµ½µÄÊý¾Ý
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½: å¾€ä¸²è¡ŒFlashè¯»å–å†™å…¥ä¸€ä¸ªå­—èŠ‚æ•°æ®å¹¶æŽ¥æ”¶ä¸€ä¸ªå­—èŠ‚æ•°æ®
+  * è¾“å…¥å‚æ•°: byteï¼šå¾…å‘é€æ•°æ®
+  * è¿” å›ž å€¼: uint8_tï¼šæŽ¥æ”¶åˆ°çš„æ•°æ®
+  * è¯´    æ˜Žï¼šæ— 
   */
 uint8_t SPIx_ReadWriteByte(SPI_HandleTypeDef* hspi,uint8_t byte)
 {
@@ -71,208 +71,208 @@ uint8_t SPIx_ReadWriteByte(SPI_HandleTypeDef* hspi,uint8_t byte)
 }
  
 /**
-  * º¯Êý¹¦ÄÜ: ¼ì²â24L01ÊÇ·ñ´æÔÚ
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: 0£¬³É¹¦;1£¬Ê§°Ü
-  * Ëµ    Ã÷£ºÎÞ          
+  * å‡½æ•°åŠŸèƒ½: æ£€æµ‹24L01æ˜¯å¦å­˜åœ¨
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: 0ï¼ŒæˆåŠŸ;1ï¼Œå¤±è´¥
+  * è¯´    æ˜Žï¼šæ—           
   */ 
 uint8_t NRF24L01_Check(void)
 {
-	uint8_t buf[5]={0XA5,0XA5,0XA5,0XA5,0XA5};//¼ì²éµØÖ·
+	uint8_t buf[5]={0XA5,0XA5,0XA5,0XA5,0XA5};//æ£€æŸ¥åœ°å€
 	uint8_t i;
   
-	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_4); //spiËÙ¶ÈÎª8.0Mhz£¨£¨24L01µÄ×î´óSPIÊ±ÖÓÎª10Mhz,ÕâÀï´óÒ»µãÃ»¹ØÏµ£©  
-	NRF24L01_Write_Buf(NRF_WRITE_REG+TX_ADDR,buf,5);//Ð´Èë5¸ö×Ö½ÚµÄµØÖ·.	
-	NRF24L01_Read_Buf(TX_ADDR,buf,5); //¶Á³öÐ´ÈëµÄµØÖ·  
+	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_4); //spié€Ÿåº¦ä¸º8.0Mhzï¼ˆï¼ˆ24L01çš„æœ€å¤§SPIæ—¶é’Ÿä¸º10Mhz,è¿™é‡Œå¤§ä¸€ç‚¹æ²¡å…³ç³»ï¼‰  
+	NRF24L01_Write_Buf(NRF_WRITE_REG+TX_ADDR,buf,5);//å†™å…¥5ä¸ªå­—èŠ‚çš„åœ°å€.	
+	NRF24L01_Read_Buf(TX_ADDR,buf,5); //è¯»å‡ºå†™å…¥çš„åœ°å€  
 	for(i=0;i<5;i++)if(buf[i]!=0XA5)break;	 							   
-	if(i!=5)return 1;//¼ì²â24L01´íÎó	
-	return 0;		 	//¼ì²âµ½24L01
+	if(i!=5)return 1;//æ£€æµ‹24L01é”™è¯¯	
+	return 0;		 	//æ£€æµ‹åˆ°24L01
 }	
  
 /**
-  * º¯Êý¹¦ÄÜ: SPIÐ´¼Ä´æÆ÷
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºreg:Ö¸¶¨¼Ä´æÆ÷µØÖ·
+  * å‡½æ•°åŠŸèƒ½: SPIå†™å¯„å­˜å™¨
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šreg:æŒ‡å®šå¯„å­˜å™¨åœ°å€
   *           
   */ 
 uint8_t NRF24L01_Write_Reg(uint8_t reg,uint8_t value)
 {
 	uint8_t status;	
-  NRF24L01_SPI_CS_ENABLE();                 //Ê¹ÄÜSPI´«Êä
-  status =SPIx_ReadWriteByte(&hspi2,reg);   //·¢ËÍ¼Ä´æÆ÷ºÅ 
-  SPIx_ReadWriteByte(&hspi2,value);         //Ð´Èë¼Ä´æÆ÷µÄÖµ
-  NRF24L01_SPI_CS_DISABLE();                //½ûÖ¹SPI´«Êä	   
-  return(status);       			//·µ»Ø×´Ì¬Öµ
+  NRF24L01_SPI_CS_ENABLE();                 //ä½¿èƒ½SPIä¼ è¾“
+  status =SPIx_ReadWriteByte(&hspi2,reg);   //å‘é€å¯„å­˜å™¨å· 
+  SPIx_ReadWriteByte(&hspi2,value);         //å†™å…¥å¯„å­˜å™¨çš„å€¼
+  NRF24L01_SPI_CS_DISABLE();                //ç¦æ­¢SPIä¼ è¾“	   
+  return(status);       			//è¿”å›žçŠ¶æ€å€¼
 }
  
 /**
-  * º¯Êý¹¦ÄÜ: ¶ÁÈ¡SPI¼Ä´æÆ÷Öµ
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºreg:Òª¶ÁµÄ¼Ä´æÆ÷
+  * å‡½æ•°åŠŸèƒ½: è¯»å–SPIå¯„å­˜å™¨å€¼
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šreg:è¦è¯»çš„å¯„å­˜å™¨
   *           
   */ 
 uint8_t NRF24L01_Read_Reg(uint8_t reg)
 {
 	uint8_t reg_val;	    
- 	NRF24L01_SPI_CS_ENABLE();          //Ê¹ÄÜSPI´«Êä		
-  SPIx_ReadWriteByte(&hspi2,reg);   //·¢ËÍ¼Ä´æÆ÷ºÅ
-  reg_val=SPIx_ReadWriteByte(&hspi2,0XFF);//¶ÁÈ¡¼Ä´æÆ÷ÄÚÈÝ
-  NRF24L01_SPI_CS_DISABLE();          //½ûÖ¹SPI´«Êä		    
-  return(reg_val);           //·µ»Ø×´Ì¬Öµ
+ 	NRF24L01_SPI_CS_ENABLE();          //ä½¿èƒ½SPIä¼ è¾“		
+  SPIx_ReadWriteByte(&hspi2,reg);   //å‘é€å¯„å­˜å™¨å·
+  reg_val=SPIx_ReadWriteByte(&hspi2,0XFF);//è¯»å–å¯„å­˜å™¨å†…å®¹
+  NRF24L01_SPI_CS_DISABLE();          //ç¦æ­¢SPIä¼ è¾“		    
+  return(reg_val);           //è¿”å›žçŠ¶æ€å€¼
 }		
  
 /**
-  * º¯Êý¹¦ÄÜ: ÔÚÖ¸¶¨Î»ÖÃ¶Á³öÖ¸¶¨³¤¶ÈµÄÊý¾Ý
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ´Ë´Î¶Áµ½µÄ×´Ì¬¼Ä´æÆ÷Öµ 
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½: åœ¨æŒ‡å®šä½ç½®è¯»å‡ºæŒ‡å®šé•¿åº¦çš„æ•°æ®
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ­¤æ¬¡è¯»åˆ°çš„çŠ¶æ€å¯„å­˜å™¨å€¼ 
+  * è¯´    æ˜Žï¼šæ— 
   *           
   */ 
 uint8_t NRF24L01_Read_Buf(uint8_t reg,uint8_t *pBuf,uint8_t len)
 {
 	uint8_t status,uint8_t_ctr;	   
   
-  NRF24L01_SPI_CS_ENABLE();           //Ê¹ÄÜSPI´«Êä
-  status=SPIx_ReadWriteByte(&hspi2,reg);//·¢ËÍ¼Ä´æÆ÷Öµ(Î»ÖÃ),²¢¶ÁÈ¡×´Ì¬Öµ   	   
+  NRF24L01_SPI_CS_ENABLE();           //ä½¿èƒ½SPIä¼ è¾“
+  status=SPIx_ReadWriteByte(&hspi2,reg);//å‘é€å¯„å­˜å™¨å€¼(ä½ç½®),å¹¶è¯»å–çŠ¶æ€å€¼   	   
  	for(uint8_t_ctr=0;uint8_t_ctr<len;uint8_t_ctr++)
   {
-    pBuf[uint8_t_ctr]=SPIx_ReadWriteByte(&hspi2,0XFF);//¶Á³öÊý¾Ý
+    pBuf[uint8_t_ctr]=SPIx_ReadWriteByte(&hspi2,0XFF);//è¯»å‡ºæ•°æ®
   }
-  NRF24L01_SPI_CS_DISABLE();       //¹Ø±ÕSPI´«Êä
-  return status;        //·µ»Ø¶Áµ½µÄ×´Ì¬Öµ
+  NRF24L01_SPI_CS_DISABLE();       //å…³é—­SPIä¼ è¾“
+  return status;        //è¿”å›žè¯»åˆ°çš„çŠ¶æ€å€¼
 }
  
 /**
-  * º¯Êý¹¦ÄÜ: ÔÚÖ¸¶¨Î»ÖÃÐ´Ö¸¶¨³¤¶ÈµÄÊý¾Ý
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºreg:¼Ä´æÆ÷(Î»ÖÃ)  *pBuf:Êý¾ÝÖ¸Õë  len:Êý¾Ý³¤¶È
+  * å‡½æ•°åŠŸèƒ½: åœ¨æŒ‡å®šä½ç½®å†™æŒ‡å®šé•¿åº¦çš„æ•°æ®
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šreg:å¯„å­˜å™¨(ä½ç½®)  *pBuf:æ•°æ®æŒ‡é’ˆ  len:æ•°æ®é•¿åº¦
   *           
   */ 
 uint8_t NRF24L01_Write_Buf(uint8_t reg, uint8_t *pBuf, uint8_t len)
 {
 	uint8_t status,uint8_t_ctr;	    
- 	NRF24L01_SPI_CS_ENABLE();          //Ê¹ÄÜSPI´«Êä
-  status = SPIx_ReadWriteByte(&hspi2,reg);//·¢ËÍ¼Ä´æÆ÷Öµ(Î»ÖÃ),²¢¶ÁÈ¡×´Ì¬Öµ
+ 	NRF24L01_SPI_CS_ENABLE();          //ä½¿èƒ½SPIä¼ è¾“
+  status = SPIx_ReadWriteByte(&hspi2,reg);//å‘é€å¯„å­˜å™¨å€¼(ä½ç½®),å¹¶è¯»å–çŠ¶æ€å€¼
   for(uint8_t_ctr=0; uint8_t_ctr<len; uint8_t_ctr++)
   {
-    SPIx_ReadWriteByte(&hspi2,*pBuf++); //Ð´ÈëÊý¾Ý	 
+    SPIx_ReadWriteByte(&hspi2,*pBuf++); //å†™å…¥æ•°æ®	 
   }
-  NRF24L01_SPI_CS_DISABLE();       //¹Ø±ÕSPI´«Êä
-  return status;          //·µ»Ø¶Áµ½µÄ×´Ì¬Öµ
+  NRF24L01_SPI_CS_DISABLE();       //å…³é—­SPIä¼ è¾“
+  return status;          //è¿”å›žè¯»åˆ°çš„çŠ¶æ€å€¼
 }		
  
 /**
-  * º¯Êý¹¦ÄÜ: Æô¶¯NRF24L01·¢ËÍÒ»´ÎÊý¾Ý
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ·¢ËÍÍê³É×´¿ö
-  * Ëµ    Ã÷£ºtxbuf:´ý·¢ËÍÊý¾ÝÊ×µØÖ·
+  * å‡½æ•°åŠŸèƒ½: å¯åŠ¨NRF24L01å‘é€ä¸€æ¬¡æ•°æ®
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: å‘é€å®ŒæˆçŠ¶å†µ
+  * è¯´    æ˜Žï¼štxbuf:å¾…å‘é€æ•°æ®é¦–åœ°å€
   *           
   */ 
 uint8_t NRF24L01_TxPacket(uint8_t *txbuf)
 {
 	uint8_t sta;
-	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spiËÙ¶ÈÎª4.0Mhz£¨24L01µÄ×î´óSPIÊ±ÖÓÎª10Mhz£© 
+	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spié€Ÿåº¦ä¸º4.0Mhzï¼ˆ24L01çš„æœ€å¤§SPIæ—¶é’Ÿä¸º10Mhzï¼‰ 
 	NRF24L01_CE_LOW();
-  NRF24L01_Write_Buf(WR_TX_PLOAD,txbuf,TX_PLOAD_WIDTH);//Ð´Êý¾Ýµ½TX BUF  32¸ö×Ö½Ú
- 	NRF24L01_CE_HIGH();//Æô¶¯·¢ËÍ	 
+  NRF24L01_Write_Buf(WR_TX_PLOAD,txbuf,TX_PLOAD_WIDTH);//å†™æ•°æ®åˆ°TX BUF  32ä¸ªå­—èŠ‚
+ 	NRF24L01_CE_HIGH();//å¯åŠ¨å‘é€	 
   
-	while(NRF24L01_IRQ_PIN_READ()!=0);//µÈ´ý·¢ËÍÍê³É
+	while(NRF24L01_IRQ_PIN_READ()!=0);//ç­‰å¾…å‘é€å®Œæˆ
   
-	sta=NRF24L01_Read_Reg(STATUS);  //¶ÁÈ¡×´Ì¬¼Ä´æÆ÷µÄÖµ	   
-	NRF24L01_Write_Reg(NRF_WRITE_REG+STATUS,sta); //Çå³ýTX_DS»òMAX_RTÖÐ¶Ï±êÖ¾
-	if(sta&MAX_TX)//´ïµ½×î´óÖØ·¢´ÎÊý
+	sta=NRF24L01_Read_Reg(STATUS);  //è¯»å–çŠ¶æ€å¯„å­˜å™¨çš„å€¼	   
+	NRF24L01_Write_Reg(NRF_WRITE_REG+STATUS,sta); //æ¸…é™¤TX_DSæˆ–MAX_RTä¸­æ–­æ ‡å¿—
+	if(sta&MAX_TX)//è¾¾åˆ°æœ€å¤§é‡å‘æ¬¡æ•°
 	{
-		NRF24L01_Write_Reg(FLUSH_TX,0xff);//Çå³ýTX FIFO¼Ä´æÆ÷ 
+		NRF24L01_Write_Reg(FLUSH_TX,0xff);//æ¸…é™¤TX FIFOå¯„å­˜å™¨ 
 		return MAX_TX; 
 	}
-	if(sta&TX_OK)//·¢ËÍÍê³É
+	if(sta&TX_OK)//å‘é€å®Œæˆ
 	{
 		return TX_OK;
 	}
-	return 0xff;//ÆäËûÔ­Òò·¢ËÍÊ§°Ü
+	return 0xff;//å…¶ä»–åŽŸå› å‘é€å¤±è´¥
 }
  
 /**
-  * º¯Êý¹¦ÄÜ:Æô¶¯NRF24L01½ÓÊÕÒ»´ÎÊý¾Ý
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½:å¯åŠ¨NRF24L01æŽ¥æ”¶ä¸€æ¬¡æ•°æ®
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šæ— 
   *           
   */ 
 uint8_t NRF24L01_RxPacket(uint8_t *rxbuf)
 {
 	uint8_t sta;		
-  SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spiËÙ¶ÈÎª4.0Mhz£¨24L01µÄ×î´óSPIÊ±ÖÓÎª10Mhz£© 
-	sta=NRF24L01_Read_Reg(STATUS);  //¶ÁÈ¡×´Ì¬¼Ä´æÆ÷µÄÖµ    	 
-	NRF24L01_Write_Reg(NRF_WRITE_REG+STATUS,sta); //Çå³ýTX_DS»òMAX_RTÖÐ¶Ï±êÖ¾
-	if(sta&RX_OK)//½ÓÊÕµ½Êý¾Ý
+  SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spié€Ÿåº¦ä¸º4.0Mhzï¼ˆ24L01çš„æœ€å¤§SPIæ—¶é’Ÿä¸º10Mhzï¼‰ 
+	sta=NRF24L01_Read_Reg(STATUS);  //è¯»å–çŠ¶æ€å¯„å­˜å™¨çš„å€¼    	 
+	NRF24L01_Write_Reg(NRF_WRITE_REG+STATUS,sta); //æ¸…é™¤TX_DSæˆ–MAX_RTä¸­æ–­æ ‡å¿—
+	if(sta&RX_OK)//æŽ¥æ”¶åˆ°æ•°æ®
 	{
-		NRF24L01_Read_Buf(RD_RX_PLOAD,rxbuf,RX_PLOAD_WIDTH);//¶ÁÈ¡Êý¾Ý
-		NRF24L01_Write_Reg(FLUSH_RX,0xff);//Çå³ýRX FIFO¼Ä´æÆ÷ 
+		NRF24L01_Read_Buf(RD_RX_PLOAD,rxbuf,RX_PLOAD_WIDTH);//è¯»å–æ•°æ®
+		NRF24L01_Write_Reg(FLUSH_RX,0xff);//æ¸…é™¤RX FIFOå¯„å­˜å™¨ 
 		return 0; 
 	}	   
-	return 1;//Ã»ÊÕµ½ÈÎºÎÊý¾Ý
+	return 1;//æ²¡æ”¶åˆ°ä»»ä½•æ•°æ®
 }			
  
 /**
-  * º¯Êý¹¦ÄÜ: ¸Ãº¯Êý³õÊ¼»¯NRF24L01µ½RXÄ£Ê½
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½: è¯¥å‡½æ•°åˆå§‹åŒ–NRF24L01åˆ°RXæ¨¡å¼
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šæ— 
   *           
   */ 
 void NRF24L01_RX_Mode(void)
 {
 	NRF24L01_CE_LOW();	  
-  NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG, 0x0F);//ÅäÖÃ»ù±¾¹¤×÷Ä£Ê½µÄ²ÎÊý;PWR_UP,EN_CRC,16BIT_CRC 
-  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_AA,0x01);    //Ê¹ÄÜÍ¨µÀ0µÄ×Ô¶¯Ó¦´ð    
-  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_RXADDR,0x01);//Ê¹ÄÜÍ¨µÀ0µÄ½ÓÊÕµØÖ·  	 
-  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_CH,40);	     //ÉèÖÃRFÍ¨ÐÅÆµÂÊ		  
-  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_SETUP,0x0f);//ÉèÖÃTX·¢Éä²ÎÊý,0dbÔöÒæ,2Mbps,µÍÔëÉùÔöÒæ¿ªÆô   
+  NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG, 0x0F);//é…ç½®åŸºæœ¬å·¥ä½œæ¨¡å¼çš„å‚æ•°;PWR_UP,EN_CRC,16BIT_CRC 
+  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_AA,0x01);    //ä½¿èƒ½é€šé“0çš„è‡ªåŠ¨åº”ç­”    
+  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_RXADDR,0x01);//ä½¿èƒ½é€šé“0çš„æŽ¥æ”¶åœ°å€  	 
+  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_CH,40);	     //è®¾ç½®RFé€šä¿¡é¢‘çŽ‡		  
+  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_SETUP,0x0f);//è®¾ç½®TXå‘å°„å‚æ•°,0dbå¢žç›Š,2Mbps,ä½Žå™ªå£°å¢žç›Šå¼€å¯   
   
-  NRF24L01_Write_Reg(NRF_WRITE_REG+RX_PW_P0,RX_PLOAD_WIDTH);//Ñ¡ÔñÍ¨µÀ0µÄÓÐÐ§Êý¾Ý¿í¶È 	    
+  NRF24L01_Write_Reg(NRF_WRITE_REG+RX_PW_P0,RX_PLOAD_WIDTH);//é€‰æ‹©é€šé“0çš„æœ‰æ•ˆæ•°æ®å®½åº¦ 	    
     
-  NRF24L01_Write_Buf(NRF_WRITE_REG+RX_ADDR_P0,(uint8_t*)RX_ADDRESS,RX_ADR_WIDTH);//Ð´RX½ÚµãµØÖ·
+  NRF24L01_Write_Buf(NRF_WRITE_REG+RX_ADDR_P0,(uint8_t*)RX_ADDRESS,RX_ADR_WIDTH);//å†™RXèŠ‚ç‚¹åœ°å€
 	
-  NRF24L01_CE_HIGH(); //CEÎª¸ß,½øÈë½ÓÊÕÄ£Ê½ 
+  NRF24L01_CE_HIGH(); //CEä¸ºé«˜,è¿›å…¥æŽ¥æ”¶æ¨¡å¼ 
   HAL_Delay(1);
 }	
  
 /**
-  * º¯Êý¹¦ÄÜ: ¸Ãº¯Êý³õÊ¼»¯NRF24L01µ½TXÄ£Ê½
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½: è¯¥å‡½æ•°åˆå§‹åŒ–NRF24L01åˆ°TXæ¨¡å¼
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šæ— 
   *           
   */ 
 void NRF24L01_TX_Mode(void)
 {														 
 	NRF24L01_CE_LOW();	    
-  NRF24L01_Write_Buf(NRF_WRITE_REG+TX_ADDR,(uint8_t*)TX_ADDRESS,TX_ADR_WIDTH);//Ð´TX½ÚµãµØÖ· 
-  NRF24L01_Write_Buf(NRF_WRITE_REG+RX_ADDR_P0,(uint8_t*)RX_ADDRESS,RX_ADR_WIDTH); //ÉèÖÃTX½ÚµãµØÖ·,Ö÷ÒªÎªÁËÊ¹ÄÜACK	  
+  NRF24L01_Write_Buf(NRF_WRITE_REG+TX_ADDR,(uint8_t*)TX_ADDRESS,TX_ADR_WIDTH);//å†™TXèŠ‚ç‚¹åœ°å€ 
+  NRF24L01_Write_Buf(NRF_WRITE_REG+RX_ADDR_P0,(uint8_t*)RX_ADDRESS,RX_ADR_WIDTH); //è®¾ç½®TXèŠ‚ç‚¹åœ°å€,ä¸»è¦ä¸ºäº†ä½¿èƒ½ACK	  
  
-  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_AA,0x01);     //Ê¹ÄÜÍ¨µÀ0µÄ×Ô¶¯Ó¦´ð    
-  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_RXADDR,0x01); //Ê¹ÄÜÍ¨µÀ0µÄ½ÓÊÕµØÖ·  
-  NRF24L01_Write_Reg(NRF_WRITE_REG+SETUP_RETR,0xff);//ÉèÖÃ×Ô¶¯ÖØ·¢¼ä¸ôÊ±¼ä:4000us + 86us;×î´ó×Ô¶¯ÖØ·¢´ÎÊý:15´Î
-  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_CH,40);       //ÉèÖÃRFÍ¨µÀÎª40
-  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_SETUP,0x0f);  //ÉèÖÃTX·¢Éä²ÎÊý,0dbÔöÒæ,2Mbps,µÍÔëÉùÔöÒæ¿ªÆô   
-  NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG,0x0e);    //ÅäÖÃ»ù±¾¹¤×÷Ä£Ê½µÄ²ÎÊý;PWR_UP,EN_CRC,16BIT_CRC,½ÓÊÕÄ£Ê½,¿ªÆôËùÓÐÖÐ¶Ï
-	NRF24L01_CE_HIGH();//CEÎª¸ß,10usºóÆô¶¯·¢ËÍ
+  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_AA,0x01);     //ä½¿èƒ½é€šé“0çš„è‡ªåŠ¨åº”ç­”    
+  NRF24L01_Write_Reg(NRF_WRITE_REG+EN_RXADDR,0x01); //ä½¿èƒ½é€šé“0çš„æŽ¥æ”¶åœ°å€  
+  NRF24L01_Write_Reg(NRF_WRITE_REG+SETUP_RETR,0xff);//è®¾ç½®è‡ªåŠ¨é‡å‘é—´éš”æ—¶é—´:4000us + 86us;æœ€å¤§è‡ªåŠ¨é‡å‘æ¬¡æ•°:15æ¬¡
+  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_CH,40);       //è®¾ç½®RFé€šé“ä¸º40
+  NRF24L01_Write_Reg(NRF_WRITE_REG+RF_SETUP,0x0f);  //è®¾ç½®TXå‘å°„å‚æ•°,0dbå¢žç›Š,2Mbps,ä½Žå™ªå£°å¢žç›Šå¼€å¯   
+  NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG,0x0e);    //é…ç½®åŸºæœ¬å·¥ä½œæ¨¡å¼çš„å‚æ•°;PWR_UP,EN_CRC,16BIT_CRC,æŽ¥æ”¶æ¨¡å¼,å¼€å¯æ‰€æœ‰ä¸­æ–­
+	NRF24L01_CE_HIGH();//CEä¸ºé«˜,10usåŽå¯åŠ¨å‘é€
   HAL_Delay(1);
 }
  
 /**
-  * º¯Êý¹¦ÄÜ: ¸Ãº¯ÊýNRF24L01½øÈëµÍ¹¦ºÄÄ£Ê½
-  * ÊäÈë²ÎÊý: ÎÞ
-  * ·µ »Ø Öµ: ÎÞ
-  * Ëµ    Ã÷£ºÎÞ
+  * å‡½æ•°åŠŸèƒ½: è¯¥å‡½æ•°NRF24L01è¿›å…¥ä½ŽåŠŸè€—æ¨¡å¼
+  * è¾“å…¥å‚æ•°: æ— 
+  * è¿” å›ž å€¼: æ— 
+  * è¯´    æ˜Žï¼šæ— 
   *           
   */
 void NRF_LowPower_Mode(void)
 {
 	NRF24L01_CE_LOW();	 
-	NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG, 0x00);		//ÅäÖÃ¹¤×÷Ä£Ê½:µôµçÄ£Ê½
+	NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG, 0x00);		//é…ç½®å·¥ä½œæ¨¡å¼:æŽ‰ç”µæ¨¡å¼
 }

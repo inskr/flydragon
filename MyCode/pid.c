@@ -1,27 +1,27 @@
 #include "pid.h"
 #include <math.h>
 
-/* �⻷����ֵ  ��λ���Ƕ� */
+/* 外环测量值  单位：角度 */
 PID_HandleTypeDef pidPitch;
 PID_HandleTypeDef pidRoll;
 PID_HandleTypeDef pidYaw;
 
-/* �ڻ�����ֵ  ��λ���Ƕ�/�� */
+/* 内环测量值  单位：角度/秒 */
 PID_HandleTypeDef pidGyrox;
 PID_HandleTypeDef pidGyroy;
 PID_HandleTypeDef pidGyroz;
 
 /*
- * λ��ʽ/����ʽ PID���� dt��
+ * 位置式/增量式 PID，带 dt。
  *
- * �;ɰ�����𣨷��� 8.5 / 8.17����
- *   1. ���� iOut += ki * e * dt��΢�� dOut = -kd * d(����ֵ)/dt���ĳɺ�ѭ��Ƶ���޹أ�
- *   2. ΢�����У��Բ���ֵ΢�֣�Ŀ������ʱ����΢�ֳ����
- *   3. D ��һ�׵�ͨ��������������ֱ�Ӵ�� D��
- *   4. ���ַ��룺����ʱ�����֣���ֹ����/���˲����ֶ�����
+ * 和旧版的区别（方案 8.5 / 8.17）：
+ *   1. 积分 iOut += ki * e * dt，微分 dOut = -kd * d(测量值)/dt，改成和循环频率无关；
+ *   2. 微分先行：对测量值微分，目标跳变时不打微分冲击；
+ *   3. D 项一阶低通，陀螺噪声不再直接打进 D；
+ *   4. 积分分离：误差大时不积分，防止地面/起飞瞬间积分顶死。
  *
- * ע�⣺ki��kd �����ٱ��ˡ��ϲ�����"ÿ��"���棬���� dt ʵ�ֺ�
- * ki_new = ki_old * ѭ��Ƶ�ʣ�kd_new = kd_old / ѭ��Ƶ�ʣ����� 8.5 �Ļ��������
+ * 注意：ki、kd 的量纲变了。老参数是"每拍"增益，换成 dt 实现后
+ * ki_new = ki_old * 循环频率，kd_new = kd_old / 循环频率（方案 8.5 的换算表）。
  */
 float PID_calc(PID_HandleTypeDef *pid, float exp_data, float real_data, float dt)
 {
@@ -33,7 +33,7 @@ float PID_calc(PID_HandleTypeDef *pid, float exp_data, float real_data, float dt
         return 0.0f;
     }
 
-    /* dt �쳣��DWT û������ѭ������ϣ�ʱ������һ���������Ҫ�÷Ƿ� dt ȥ���� */
+    /* dt 异常（DWT 没起来、循环被打断）时保留上一拍输出，不要用非法 dt 去积分 */
     if (dt <= 0.0f)
     {
         return pid->out;
@@ -95,7 +95,7 @@ float PID_calc(PID_HandleTypeDef *pid, float exp_data, float real_data, float dt
     }
     else if (pid->mode == PID_MODE_ADD)
     {
-        /* ����ʽ����һ��û���õ���ͬ���� dt ʵ�֣������Ժ��� */
+        /* 增量式：这一版没有用到，同样按 dt 实现，留作以后用 */
         pid->pOut = pid->kp * (pid->err3[0] - pid->err3[1]);
         pid->iOut = pid->ki * pid->err3[0] * dt;
         pid->dOut = pid->kd * ((pid->err3[0] - 2.0f * pid->err3[1] + pid->err3[2]) / dt);
@@ -111,7 +111,7 @@ float PID_calc(PID_HandleTypeDef *pid, float exp_data, float real_data, float dt
     return pid->out;
 }
 
-/* ֱ�Ӹ����İ汾����ǰ����û�е��ã��ӿڱ��� */
+/* 直接给误差的版本，当前工程没有调用，接口保留 */
 float PID_calc_err(PID_HandleTypeDef *pid, float err, float dt)
 {
     if (pid == NULL || dt <= 0.0f)
@@ -181,7 +181,7 @@ void PID_init(PID_HandleTypeDef *pid, PID_InitTypeDef *PID)
     pid->dAlpha    = PID->dAlpha;
     pid->iSepThres = PID->iSepThres;
 
-    /* ���� 3.4����ʼ�����������ʷ���ݣ������һ���õ�������ֺ���΢�� */
+    /* 方案 3.4：初始化完必须清历史数据，否则第一拍用的是脏积分和脏微分 */
     PID_cleardata(pid);
 }
 
