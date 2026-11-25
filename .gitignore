@@ -1,0 +1,37 @@
+# Keil / MDK 编译产物，不要提交
+MDK-ARM/**/*.o
+MDK-ARM/**/*.d
+MDK-ARM/**/*.crf
+MDK-ARM/**/*._2i
+MDK-ARM/**/*.axf
+MDK-ARM/**/*.hex
+MDK-ARM/**/*.bin
+MDK-ARM/**/*.map
+MDK-ARM/**/*.lst
+MDK-ARM/**/*.htm
+MDK-ARM/**/*.lnp
+MDK-ARM/**/*.dep
+MDK-ARM/**/*.sct
+MDK-ARM/**/*.l1p
+MDK-ARM/**/*.l2p
+MDK-ARM/**/*.fed
+MDK-ARM/**/*.build_log.htm
+MDK-ARM/DebugConfig/
+MDK-ARM/RTE/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+
+# 调试器日志、IDE 本地状态
+MDK-ARM/*.uvguix.*
+MDK-ARM/JLinkLog.txt
+MDK-ARM/JLinkSettings.ini
+MDK-ARM/ExtDll.iex
+MDK-ARM/*.scvd
+
+# IDE 缓存
+flydragon.si4project/
+.trae/
+
+# 备份
+*.orig
+*.bak
