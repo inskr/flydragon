@@ -41,11 +41,6 @@ extern "C" {
 
 /* Exported constants --------------------------------------------------------*/
 /* USER CODE BEGIN EC */
-extern float pitch,roll,yaw; 		    //ŷ����
-extern short aacx,aacy,aacz;			//���ٶȴ�����ԭʼ����
-extern short gyrox,gyroy,gyroz;		//������ԭʼ����
-extern volatile uint16_t received_data[4];
-extern float received_pid_data[18];
 /* USER CODE END EC */
 
 /* Exported macro ------------------------------------------------------------*/

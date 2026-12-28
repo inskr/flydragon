@@ -1,6 +1,6 @@
 # flydragon
 
-基于 **STM32F103C8T6** 的四旋翼飞控固件（STM32CubeMX 外设配置 + ST HAL 库 + Keil MDK 工程）。
+基于 **STM32F103C8T6** 的四旋翼飞控固件（STM32CubeMX 外设配置 + ST HAL 库 + Keil MDK 工程）。控制逻辑已拆到不依赖 HAL 的 `App/`，可在宿主机直接测试。
 
 ## 核心功能
 
@@ -24,44 +24,51 @@
 
 | 路径 | 说明 |
 |---|---|
-| `Core/` | CubeMX 生成的外设初始化与中断入口（GPIO / SPI2 / TIM1 / TIM2 / USART1 / USART3） |
-| `MyCode/` | 飞控主体：`remote.c/h`（遥控解析、状态机、控制与混控）、`pid.c/h`、`mpu6050.c/h`、`inv_mpu*.c/h`（DMP 驱动）、`IIC.c/h` |
-| `MDK-ARM/` | Keil MDK 工程 `flydragon.uvprojx`、启动文件、NRF24L01 驱动（`MDK-ARM/USER/`） |
-| `Drivers/` | ST HAL 库与 CMSIS |
+| `App/` | 纯逻辑层，不依赖 HAL：`control`、`flight_state`、`protocol`、`rc_map`、`mixer`、`pid`、`flight_config` |
+| `Core/` | CubeMX 生成的外设初始化与 `main.c`；`main.c` 只组装传感器快照、调用 `control_step()` 并写 PWM |
+| `Drivers_Custom/` | 自有驱动：`nrf24l01/`、`mpu6050/`（含软件 I2C） |
+| `ThirdParty/invensense/` | InvenSense DMP 第三方驱动，许可说明见该目录 README |
+| `Drivers/` | ST HAL 与 CMSIS |
+| `MDK-ARM/` | Keil MDK 工程 `flydragon.uvprojx` 与启动文件 |
+| `tests/` | 宿主机单元测试、混控 property 检查、重构前行为回放 |
+| `docs/` | 重构路线与分阶段验收 |
 | `flydragon.ioc` | STM32CubeMX 工程文件 |
 
-## 编译与检查
+## 宿主机测试
 
-### 1. Keil MDK（固件编译与烧录）
+需要 CMake 和 C 编译器，不需要飞控板：
 
-1. 用 Keil MDK 打开 `MDK-ARM/flydragon.uvprojx`（器件 `STM32F103C8`，ARMCC V5）
+```sh
+cmake -S tests -B build/host-tests
+cmake --build build/host-tests
+ctest --test-dir build/host-tests --output-on-failure
+```
+
+当前验收（宿主机实测）：
+
+- 44 个单元测试通过，覆盖 PID、摇杆映射、协议、混控、解锁状态机和控制保护
+- 混控 property 检查 758,131 组油门与三轴输出组合，四路输出全部在 `[0, 999]`
+- 560 tick 行为回放与重构前基线 `a7dd2b6` 逐拍一致，包含解锁、姿态响应、倾角保护、失效保护、PID 在线更新和遥控超时
+
+## 固件编译
+
+1. 用 Keil MDK 打开 `MDK-ARM/flydragon.uvprojx`（器件 STM32F103C8，ARMCC V5）
 2. 编译并下载到飞控板
 
-### 2. Linux / CI 交叉编译与静态检查
-
-在安装了 `gcc-arm-none-eabi`、`libnewlib-arm-none-eabi` 和 `cppcheck` 的 Linux 环境下，可执行语法与告警检查：
-
-```bash
-CFLAGS="-mcpu=cortex-m3 -mthumb -DUSE_HAL_DRIVER -DSTM32F103xB -Os -Wall -Wextra \
-  -ICore/Inc -IDrivers/STM32F1xx_HAL_Driver/Inc -IDrivers/STM32F1xx_HAL_Driver/Inc/Legacy \
-  -IDrivers/CMSIS/Device/ST/STM32F1xx/Include -IDrivers/CMSIS/Include \
-  -IMDK-ARM/USER/Inc -IMyCode"
-
-for f in Core/Src/*.c MyCode/*.c MDK-ARM/USER/Src/*.c; do
-  arm-none-eabi-gcc $CFLAGS -fsyntax-only "$f"
-done
-```
+当前无可用板子，Keil 构建、Flash/RAM 占用和实机时序尚未在本轮验证；已验证范围是上面的宿主机测试与回放。
 
 ## 架构演进方向（Roadmap）
 
-1. **分层解耦**：将 `MyCode/remote.c` 拆分为驱动层（`bsp_imu` / `bsp_rc` / `bsp_motor`）、纯算法层（`pid` / `mixer`）与应用层（`fc_state` / `fc_ctrl` / `fc_telemetry`），以结构体传参替代 `main.h` 全局裸变量。
-2. **确定性多速率调度**：启用已配置的 `TIM1`（1kHz）作为节拍时基替代 `HAL_Delay(10)`，按 200Hz（内环+混控）/ 100Hz（外环）/ 50Hz（遥控）/ 10Hz（状态机与遥测）分频调度。
-3. **纵深安全加固**：增加低油门怠速保护（防止去饱和抬高油门）、上锁防抖、硬件看门狗（IWDG）、IMU 启动自检与零偏标定闸门。
-4. **协议与配置规范化**：无线帧增加帧头、开关位与 CRC8 校验，Roll/Pitch 与 Yaw 参数分离；同步 `flydragon.ioc` 中 `TIM2.Prescaler=179` 避免 CubeMX 重新生成回退为 10Hz。
-5. **工程化与单测**：补充 `arm-none-eabi-gcc` 的 `Makefile` / CI，并对纯 C 算法与状态机模块增加宿主机单元测试。
+1. **分层解耦**：继续将驱动封装为 `bsp_imu` / `bsp_rc` / `bsp_motor`，纯算法层保留 `pid` / `mixer`，应用层演进为 `fc_state` / `fc_ctrl` / `fc_telemetry`。
+2. **确定性多速率调度**：启用已配置的 `TIM1`（1kHz）作为节拍时基替代 `HAL_Delay(10)`，按 200Hz（内环+混控）/ 100Hz（外环与安全仲裁）/ 50Hz（遥控）/ 10Hz（LED 与遥测）分频调度。
+3. **纵深安全加固**：增加低油门怠速保护（防止去饱和抬高油门）、硬件看门狗（IWDG）、IMU 启动自检与零偏标定闸门；解锁持续确认，上锁立即生效。
+4. **协议与配置规范化**：无线帧增加帧头、序号、开关位与 CRC16 校验，Roll/Pitch 与 Yaw 参数分离；同步 `flydragon.ioc` 中 `TIM2.Prescaler=179` 避免 CubeMX 重新生成回退为 10Hz。
+5. **工程化与单测**：补充 `arm-none-eabi-gcc` 的 `Makefile` / CI，并持续扩展纯 C 算法与状态机模块的宿主机单元测试。
 
 ## 文档与注意事项
 
-- 详细问题清单、逐文件复核与调试流程见 [项目分析与优化方案.md](项目分析与优化方案.md)。
-- **CubeMX 同步提示**：当前 `Core/Src/tim.c` 中 `TIM2.Prescaler` 已手动改为 `179`（400Hz），但 `flydragon.ioc` 仍为 `7199`（10Hz）；重新生成代码前请先在 CubeMX 中同步修改。
+- [docs/重构升级方案.md](docs/重构升级方案.md)：路线 A 分阶段计划、已确认约束和后续验收
+- [项目分析与优化方案.md](项目分析与优化方案.md)：历史问题分析与逐文件复核记录，旧路径和行号不代表当前代码
 - **解锁 / 上锁动作**：油门最低 + 偏航最左保持 1.5s 解锁；油门最低 + 偏航最右手动上锁。
+- 主循环周期 10ms（`HAL_Delay(10)`），PID 的 dt 由 DWT 周期计数器实测；`printf` 重定向到 USART1。
+- 控制参数默认值、混控符号、解锁手势、保护阈值和 PWM 频率在阶段 1 重构中保持不变。
