@@ -1,6 +1,6 @@
 #include "control.h"
 
-#include "flight_config.h"
+#include "fc_config.h"
 #include "mixer.h"
 #include "rc_map.h"
 

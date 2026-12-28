@@ -1,5 +1,5 @@
 #include "control.h"
-#include "flight_config.h"
+#include "fc_config.h"
 #include "flight_state.h"
 #include "mixer.h"
 #include "pid.h"

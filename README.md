@@ -24,7 +24,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `App/` | 纯逻辑层，不依赖 HAL：`control`、`flight_state`、`protocol`、`rc_map`、`mixer`、`pid`、`flight_config` |
+| `App/` | 纯逻辑层，不依赖 HAL：`control`、`flight_state`、`protocol`、`rc_map`、`mixer`、`pid`、`fc_config` |
 | `Core/` | CubeMX 生成的外设初始化与 `main.c`；`main.c` 只组装传感器快照、调用 `control_step()` 并写 PWM |
 | `Drivers_Custom/` | 自有驱动：`nrf24l01/`、`mpu6050/`（含软件 I2C） |
 | `ThirdParty/invensense/` | InvenSense DMP 第三方驱动，许可说明见该目录 README |
@@ -39,9 +39,8 @@
 需要 CMake 和 C 编译器，不需要飞控板：
 
 ```sh
-cmake -S tests -B build/host-tests
-cmake --build build/host-tests
-ctest --test-dir build/host-tests --output-on-failure
+make test
+make check
 ```
 
 当前验收（宿主机实测）：
@@ -52,18 +51,24 @@ ctest --test-dir build/host-tests --output-on-failure
 
 ## 固件编译
 
-1. 用 Keil MDK 打开 `MDK-ARM/flydragon.uvprojx`（器件 STM32F103C8，ARMCC V5）
-2. 编译并下载到飞控板
+ARM gcc 构建需要 `arm-none-eabi-gcc`：
 
-当前无可用板子，Keil 构建、Flash/RAM 占用和实机时序尚未在本轮验证；已验证范围是上面的宿主机测试与回放。
+```sh
+make
+make size
+```
+
+产物在 `build/firmware/`：`flydragon.elf`、`flydragon.bin`、`flydragon.hex` 和链接 map。自有代码使用 `-Wall -Wextra -Werror`；HAL/CMSIS/InvenSense 第三方警告单独隔离。CI 会运行项目一致性检查、宿主机测试和 ARM gcc 构建。
+
+Keil MDK 仍可打开 `MDK-ARM/flydragon.uvprojx`（器件 STM32F103C8，ARMCC V5）编译。当前无可用板子，Keil 实际构建和实机时序尚未验证。
 
 ## 架构演进方向（Roadmap）
 
 1. **分层解耦**：继续将驱动封装为 `bsp_imu` / `bsp_rc` / `bsp_motor`，纯算法层保留 `pid` / `mixer`，应用层演进为 `fc_state` / `fc_ctrl` / `fc_telemetry`。
 2. **确定性多速率调度**：启用已配置的 `TIM1`（1kHz）作为节拍时基替代 `HAL_Delay(10)`，按 200Hz（内环+混控）/ 100Hz（外环与安全仲裁）/ 50Hz（遥控）/ 10Hz（LED 与遥测）分频调度。
 3. **纵深安全加固**：增加低油门怠速保护（防止去饱和抬高油门）、硬件看门狗（IWDG）、IMU 启动自检与零偏标定闸门；解锁持续确认，上锁立即生效。
-4. **协议与配置规范化**：无线帧增加帧头、序号、开关位与 CRC16 校验，Roll/Pitch 与 Yaw 参数分离；同步 `flydragon.ioc` 中 `TIM2.Prescaler=179` 避免 CubeMX 重新生成回退为 10Hz。
-5. **工程化与单测**：补充 `arm-none-eabi-gcc` 的 `Makefile` / CI，并持续扩展纯 C 算法与状态机模块的宿主机单元测试。
+4. **协议规范化**：无线帧增加帧头、序号、开关位与 CRC16 校验，Roll/Pitch 与 Yaw 参数分离。配置已集中到 `App/fc_config.h`，`flydragon.ioc` 中 `TIM2.Prescaler=179` 已同步。
+5. **工程化与单测**：`arm-none-eabi-gcc` Makefile、CI 和宿主机单元测试已落地，后续随调度、安全和协议阶段继续扩展用例。
 
 ## 文档与注意事项
 

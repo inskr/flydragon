@@ -425,6 +425,11 @@
               <FilePath>../Core/Src/usart.c</FilePath>
             </File>
             <File>
+              <FileName>syscalls.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/syscalls.c</FilePath>
+            </File>
+            <File>
               <FileName>stm32f1xx_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/stm32f1xx_it.c</FilePath>
@@ -540,9 +545,9 @@
               <FilePath>..\App\control.h</FilePath>
             </File>
             <File>
-              <FileName>flight_config.h</FileName>
+              <FileName>fc_config.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\App\flight_config.h</FilePath>
+              <FilePath>..\App\fc_config.h</FilePath>
             </File>
             <File>
               <FileName>flight_state.c</FileName>

@@ -1,6 +1,6 @@
 #include "pid.h"
 
-#include "flight_config.h"
+#include "fc_config.h"
 
 #include <math.h>
 #include <stddef.h>

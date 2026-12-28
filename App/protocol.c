@@ -1,6 +1,6 @@
 #include "protocol.h"
 
-#include "flight_config.h"
+#include "fc_config.h"
 
 #include <stddef.h>
 

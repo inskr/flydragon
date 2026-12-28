@@ -687,8 +687,8 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\App\flight_config.h</PathWithFileName>
-      <FilenameWithoutPath>flight_config.h</FilenameWithoutPath>
+      <PathWithFileName>..\App\fc_config.h</PathWithFileName>
+      <FilenameWithoutPath>fc_config.h</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
     </File>

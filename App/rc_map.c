@@ -1,6 +1,6 @@
 #include "rc_map.h"
 
-#include "flight_config.h"
+#include "fc_config.h"
 
 #include <math.h>
 
