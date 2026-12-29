@@ -99,7 +99,6 @@ uint8_t MPU_Set_Gyro_Fsr(uint8_t fsr);
 uint8_t MPU_Set_Accel_Fsr(uint8_t fsr);
 uint8_t MPU_Set_LPF(uint16_t lpf);
 uint8_t MPU_Set_Rate(uint16_t rate);
-uint8_t MPU_Set_Fifo(uint8_t sens);
 
 
 short MPU_Get_Temperature(void);

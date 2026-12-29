@@ -27,12 +27,11 @@
 /* USER CODE BEGIN Includes */
 #include "nrf24L01.h"
 #include "stdio.h"
-#include "IIC.h"
 #include "mpu6050.h"
 #include "inv_mpu.h"
 #include "inv_mpu_dmp_motion_driver.h"
-#include "pid.h"
-#include "remote.h"
+#include "control.h"
+#include "fc_config.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -53,33 +52,31 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-	// Attitude angles from DMP (degrees)
-	float pitch, roll, yaw;
-	
-	// Accelerometer raw data
-	short aacx, aacy, aacz;
-	
-	// Gyroscope raw data
-	short gyrox, gyroy, gyroz;
-	
-	// Remote control data received via NRF24L01 (4 channels: throttle, roll, pitch, yaw)
-	volatile uint16_t received_data[4];
-	
-	// PID parameters received via NRF24L01 (18 parameters)
-	float received_pid_data[18] ;
+static control_ctx_t control;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 static float dtMeasure(void);
-
-
+static void motorWrite(const int motor[4]);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static void motorWrite(const int motor[4])
+{
+	static const uint32_t channel[4] = {
+		TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4
+	};
+	uint8_t i;
 
+	for (i = 0; i < 4; i++)
+	{
+		int value = flight_clamp_i(motor[i], 0, FLIGHT_PWM_MAX);
+		__HAL_TIM_SetCompare(&htim2, channel[i], (uint32_t)value);
+	}
+}
 /* USER CODE END 0 */
 
 /**
@@ -89,9 +86,16 @@ static float dtMeasure(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-	uint8_t  tmp_buf[33] = {0};          /* 上电先清零，防止用栈垃圾算油门（方案 9.2） */
-	uint32_t last_slow_ms = 0;           /* 10Hz 慢任务的时间戳 */
-
+	uint8_t tmp_buf[33] = {0};
+	uint32_t last_slow_ms = 0;
+	float pitch = 0.0f;
+	float roll = 0.0f;
+	float yaw = 0.0f;
+	short gyrox = 0;
+	short gyroy = 0;
+	short gyroz = 0;
+	sensor_snapshot_t sensor = {0};
+	int motor[4] = {0};
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -142,8 +146,7 @@ int main(void)
 	MPU_Init();
 	mpu_dmp_init();
 	
-	// Initialize PID controllers
-	remoteInit();
+	control_init(&control);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -155,32 +158,37 @@ int main(void)
     /* USER CODE BEGIN 3 */
 		HAL_Delay(10);
 
-		/* 只在收到新包时解析；没收到就保持上一包，从来没有包时 rc_valid=0，电机不会转（方案 9.2） */
 		if (NRF24L01_RxPacket(tmp_buf) == 0)
 		{
-			remoteParse(tmp_buf);
+			(void)control_on_rc_frame(&control, tmp_buf, HAL_GetTick());
 		}
 
-		/* 只取一次姿态，不再 while 死等；数据断了由 remote.c 的失效保护停机（方案 9.3.3） */
 		if (mpu_dmp_get_data(&pitch, &roll, &yaw) == 0)
 		{
-			remoteNotifyImu();
+			sensor.pitch_deg = pitch;
+			sensor.roll_deg = roll;
+			sensor.yaw_deg = yaw;
+			control_on_imu(&control, HAL_GetTick());
 		}
 
-		/* 原始数据：内环角速度用（方案 9.3.5 之后可以换成 FIFO 里的 cal gyro） */
-		MPU_Get_Accelerometer(&aacx, &aacy, &aacz);
 		MPU_Get_Gyroscope(&gyrox, &gyroy, &gyroz);
+		sensor.gyro_raw[0] = gyrox;
+		sensor.gyro_raw[1] = gyroy;
+		sensor.gyro_raw[2] = gyroz;
 
-		/* 10Hz 慢任务：解锁状态机 */
 		if ((uint32_t)(HAL_GetTick() - last_slow_ms) >= 100)
 		{
 			last_slow_ms = HAL_GetTick();
-			stateTask();
+			control_state_task(&control, HAL_GetTick(),
+			                   sensor.roll_deg, sensor.pitch_deg);
 		}
 
-		/* PID 解算与输出 */
-		remoteMath(dtMeasure());
-		motorControl();
+		{
+			float dt = dtMeasure();
+			uint32_t now_ms = HAL_GetTick();
+			control_step(&control, &sensor, dt, now_ms, motor);
+			motorWrite(motor);
+		}
   }
 
   /* USER CODE END 3 */

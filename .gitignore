@@ -28,6 +28,9 @@ MDK-ARM/JLinkSettings.ini
 MDK-ARM/ExtDll.iex
 MDK-ARM/*.scvd
 
+# 宿主机测试构建
+build/
+
 # IDE 缓存
 flydragon.si4project/
 .trae/
