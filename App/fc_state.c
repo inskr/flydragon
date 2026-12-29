@@ -1,4 +1,4 @@
-#include "flight_state.h"
+#include "fc_state.h"
 
 #include "fc_config.h"
 #include "rc_map.h"
@@ -6,21 +6,22 @@
 #include <math.h>
 #include <stddef.h>
 
-void flight_state_init(flight_state_ctx_t *ctx)
+void fc_state_init(fc_state_ctx_t *ctx)
 {
     if (ctx == NULL) {
         return;
     }
 
-    ctx->state = FLIGHT_DISARMED;
+    ctx->state = FC_DISARMED;
     ctx->rc_valid = false;
     ctx->imu_valid = false;
     ctx->rc_last_ms = 0;
     ctx->imu_last_ms = 0;
-    ctx->arm_hold_ticks = 0;
+    ctx->arm_hold_ms = 0;
+    ctx->fault_inhibit = false;
 }
 
-void flight_state_notify_rc(flight_state_ctx_t *ctx, uint32_t now_ms)
+void fc_state_notify_rc(fc_state_ctx_t *ctx, uint32_t now_ms)
 {
     if (ctx == NULL) {
         return;
@@ -29,7 +30,7 @@ void flight_state_notify_rc(flight_state_ctx_t *ctx, uint32_t now_ms)
     ctx->rc_last_ms = now_ms;
 }
 
-void flight_state_notify_imu(flight_state_ctx_t *ctx, uint32_t now_ms)
+void fc_state_notify_imu(fc_state_ctx_t *ctx, uint32_t now_ms)
 {
     if (ctx == NULL) {
         return;
@@ -38,7 +39,7 @@ void flight_state_notify_imu(flight_state_ctx_t *ctx, uint32_t now_ms)
     ctx->imu_last_ms = now_ms;
 }
 
-void flight_state_refresh(flight_state_ctx_t *ctx, uint32_t now_ms)
+void fc_state_refresh(fc_state_ctx_t *ctx, uint32_t now_ms)
 {
     if (ctx == NULL) {
         return;
@@ -54,15 +55,23 @@ void flight_state_refresh(flight_state_ctx_t *ctx, uint32_t now_ms)
     }
 }
 
-void flight_state_force_failsafe(flight_state_ctx_t *ctx)
+void fc_state_force_failsafe(fc_state_ctx_t *ctx)
 {
     if (ctx != NULL) {
-        ctx->state = FLIGHT_FAILSAFE;
+        ctx->state = FC_FAILSAFE;
     }
 }
 
-bool flight_state_task(flight_state_ctx_t *ctx,
+void fc_state_set_fault(fc_state_ctx_t *ctx, bool fault)
+{
+    if (ctx != NULL) {
+        ctx->fault_inhibit = fault;
+    }
+}
+
+bool fc_state_task(fc_state_ctx_t *ctx,
                        uint32_t now_ms,
+                       uint32_t period_ms,
                        const uint16_t channel[4],
                        float roll_deg,
                        float pitch_deg)
@@ -71,42 +80,40 @@ bool flight_state_task(flight_state_ctx_t *ctx,
         return false;
     }
 
-    flight_state_refresh(ctx, now_ms);
+    fc_state_refresh(ctx, now_ms);
 
     switch (ctx->state) {
-    case FLIGHT_DISARMED:
-        if (ctx->rc_valid && ctx->imu_valid &&
+    case FC_DISARMED:
+        if (!ctx->fault_inhibit && ctx->rc_valid && ctx->imu_valid &&
             rc_map_stick_low(channel[0]) && rc_map_stick_low(channel[3]) &&
             fabsf(roll_deg) < 10.0f && fabsf(pitch_deg) < 10.0f) {
-            if (ctx->arm_hold_ticks < 0xFFFFU) {
-                ctx->arm_hold_ticks++;
-            }
-            if (ctx->arm_hold_ticks >= FLIGHT_ARM_HOLD_TICKS) {
-                ctx->state = FLIGHT_ARMED;
-                ctx->arm_hold_ticks = 0;
+            ctx->arm_hold_ms += period_ms;
+            if (ctx->arm_hold_ms >= FC_ARM_HOLD_MS) {
+                ctx->state = FC_ARMED;
+                ctx->arm_hold_ms = 0;
                 return true;
             }
         } else {
-            ctx->arm_hold_ticks = 0;
+            ctx->arm_hold_ms = 0;
         }
         break;
 
-    case FLIGHT_ARMED:
+    case FC_ARMED:
         if (rc_map_stick_low(channel[0]) && rc_map_stick_high(channel[3])) {
-            ctx->state = FLIGHT_DISARMED;
-        } else if (!ctx->rc_valid || !ctx->imu_valid) {
-            ctx->state = FLIGHT_FAILSAFE;
+            ctx->state = FC_DISARMED;
+        } else if (ctx->fault_inhibit || !ctx->rc_valid || !ctx->imu_valid) {
+            ctx->state = FC_FAILSAFE;
         }
         break;
 
-    case FLIGHT_FAILSAFE:
+    case FC_FAILSAFE:
         if (ctx->rc_valid && ctx->imu_valid) {
-            ctx->state = FLIGHT_DISARMED;
+            ctx->state = FC_DISARMED;
         }
         break;
 
     default:
-        ctx->state = FLIGHT_DISARMED;
+        ctx->state = FC_DISARMED;
         break;
     }
 

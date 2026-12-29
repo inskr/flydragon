@@ -8,14 +8,17 @@ set(CMAKE_C_EXTENSIONS OFF)
 enable_testing()
 
 add_library(flydragon_app
-    ../App/control.c
-    ../App/flight_state.c
-    ../App/mixer.c
-    ../App/pid.c
-    ../App/protocol.c
+    ../Algo/gyro_cal.c
+    ../Algo/mixer.c
+    ../Algo/pid.c
+    ../App/fc_ctrl.c
+    ../App/fc_state.c
+    ../App/fc_telemetry.c
     ../App/rc_map.c
+    ../App/rc_parser.c
+    ../App/scheduler.c
 )
-target_include_directories(flydragon_app PUBLIC ../App)
+target_include_directories(flydragon_app PUBLIC ../Algo ../App)
 
 if(MSVC)
     target_compile_options(flydragon_app PRIVATE /W4 /WX)

@@ -25,13 +25,17 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "nrf24L01.h"
-#include "stdio.h"
-#include "mpu6050.h"
-#include "inv_mpu.h"
-#include "inv_mpu_dmp_motion_driver.h"
-#include "control.h"
+#include <stdio.h>
+
+#include "bsp_imu.h"
+#include "bsp_motor.h"
+#include "bsp_rc.h"
+#include "bsp_time.h"
+#include "bsp_watchdog.h"
 #include "fc_config.h"
+#include "fc_ctrl.h"
+#include "fc_telemetry.h"
+#include "scheduler.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -52,31 +56,16 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static control_ctx_t control;
+static fc_ctrl_ctx_t control;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-static float dtMeasure(void);
-static void motorWrite(const int motor[4]);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void motorWrite(const int motor[4])
-{
-	static const uint32_t channel[4] = {
-		TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4
-	};
-	uint8_t i;
-
-	for (i = 0; i < 4; i++)
-	{
-		int value = flight_clamp_i(motor[i], 0, FLIGHT_PWM_MAX);
-		__HAL_TIM_SetCompare(&htim2, channel[i], (uint32_t)value);
-	}
-}
 /* USER CODE END 0 */
 
 /**
@@ -86,16 +75,11 @@ static void motorWrite(const int motor[4])
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-	uint8_t tmp_buf[33] = {0};
-	uint32_t last_slow_ms = 0;
-	float pitch = 0.0f;
-	float roll = 0.0f;
-	float yaw = 0.0f;
-	short gyrox = 0;
-	short gyroy = 0;
-	short gyroz = 0;
-	sensor_snapshot_t sensor = {0};
-	int motor[4] = {0};
+	uint8_t rc_buf[BSP_RC_FRAME_SIZE] = {0};
+	imu_data_t imu = {0};
+	ctrl_out_t out = {{0}};
+	scheduler_ctx_t sched;
+	char telem_buf[128];
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -122,31 +106,28 @@ int main(void)
   MX_TIM1_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-	/* 用 DWT 周期计数器做 dt 的时基（方案 8.5），不需要调试器，软件置 TRCENA 就行 */
-	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-	DWT->CYCCNT = 0;
-	DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;
-
-
-	// Initialize NRF24L01 wireless module
-	NRF24L01_Init();
-	while(NRF24L01_Check())
+	if (bsp_watchdog_reset_was_iwdg())
 	{
-		printf("Hardware error: NRF24L01 module not found\r\n"); 
- 		HAL_Delay(1000);
+		printf("Reset cause: IWDG watchdog\r\n");
 	}
-	
-	printf("NRF24L01 module hardware check OK\r\n");
-	
-	// Set NRF24L01 to receiver mode
-	NRF24L01_RX_Mode();
+	bsp_time_init();
+
+	while (!bsp_rc_init())
+	{
+		printf("Hardware error: NRF24L01 module not found\r\n");
+		HAL_Delay(1000);
+	}
 	printf("NRF24L01 set to receiver mode\r\n");
-	
-	// Initialize MPU6050 and DMP (Digital Motion Processor)
-	MPU_Init();
-	mpu_dmp_init();
-	
-	control_init(&control);
+
+	fc_ctrl_init(&control);
+	if (!bsp_imu_init() || !bsp_imu_calibrate())
+	{
+		printf("Hardware error: MPU6050/DMP init or gyro calibration failed, arming inhibited\r\n");
+		fc_state_set_fault(&control.flight, true);
+	}
+
+	scheduler_init(&sched, bsp_time_tick_ms());
+	bsp_watchdog_init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -156,41 +137,46 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-		HAL_Delay(10);
+		uint32_t now_ms = bsp_time_tick_ms();
+		uint32_t due = scheduler_poll(&sched, now_ms);
 
-		if (NRF24L01_RxPacket(tmp_buf) == 0)
+		if (due & SCHED_DUE(SCHED_TASK_RC))
 		{
-			(void)control_on_rc_frame(&control, tmp_buf, HAL_GetTick());
+			if (bsp_rc_read(rc_buf))
+			{
+				(void)fc_ctrl_on_rc_frame(&control, rc_buf, now_ms);
+			}
 		}
 
-		if (mpu_dmp_get_data(&pitch, &roll, &yaw) == 0)
+		if (due & SCHED_DUE(SCHED_TASK_OUTER))
 		{
-			sensor.pitch_deg = pitch;
-			sensor.roll_deg = roll;
-			sensor.yaw_deg = yaw;
-			control_on_imu(&control, HAL_GetTick());
+			fc_ctrl_state_task(&control, now_ms, FC_TASK_OUTER_PERIOD_MS,
+			                   imu.roll_deg, imu.pitch_deg);
+			fc_ctrl_outer(&control, &imu,
+			              (float)FC_TASK_OUTER_PERIOD_MS / 1000.0f);
 		}
 
-		MPU_Get_Gyroscope(&gyrox, &gyroy, &gyroz);
-		sensor.gyro_raw[0] = gyrox;
-		sensor.gyro_raw[1] = gyroy;
-		sensor.gyro_raw[2] = gyroz;
-
-		if ((uint32_t)(HAL_GetTick() - last_slow_ms) >= 100)
+		if (due & SCHED_DUE(SCHED_TASK_CONTROL))
 		{
-			last_slow_ms = HAL_GetTick();
-			control_state_task(&control, HAL_GetTick(),
-			                   sensor.roll_deg, sensor.pitch_deg);
+			if (bsp_imu_read(&imu))
+			{
+				fc_ctrl_on_imu(&control, now_ms);
+			}
+			fc_ctrl_inner(&control, &imu, bsp_time_dt_s(), now_ms, out.motor);
+			bsp_motor_write(&out);
+			/* Feed only when the control task actually advanced. */
+			bsp_watchdog_feed();
 		}
 
+		if (due & SCHED_DUE(SCHED_TASK_SLOW))
 		{
-			float dt = dtMeasure();
-			uint32_t now_ms = HAL_GetTick();
-			control_step(&control, &sensor, dt, now_ms, motor);
-			motorWrite(motor);
+			if (fc_telemetry_format(telem_buf, sizeof(telem_buf),
+			                        &control, &imu, &out) > 0U)
+			{
+				printf("%s", telem_buf);
+			}
 		}
   }
-
   /* USER CODE END 3 */
 }
 
@@ -234,25 +220,6 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-/* dt 采样：DWT 的 32 位周期计数器，59.6s 回绕一次，无符号相减自动处理回绕 */
-static float dtMeasure(void)
-{
-	static uint32_t last_cyc = 0;
-	uint32_t        now_cyc  = DWT->CYCCNT;
-	float           dt       = (float)(now_cyc - last_cyc) / (float)SystemCoreClock;
-
-	last_cyc = now_cyc;
-
-	/* DWT 没起来（CYCCNT 恒为 0）或者循环被长任务打断时，退回标称 10ms */
-	if (dt < 0.002f || dt > 0.05f)
-	{
-		dt = 0.01f;
-	}
-
-	return dt;
-}
-
-
 /* USER CODE END 4 */
 
 /**

@@ -1,6 +1,6 @@
 # flydragon
 
-基于 **STM32F103C8T6** 的四旋翼飞控固件（STM32CubeMX 外设配置 + ST HAL 库 + Keil MDK 工程）。控制逻辑已拆到不依赖 HAL 的 `App/`，可在宿主机直接测试。
+基于 **STM32F103C8T6** 的四旋翼飞控固件（STM32CubeMX 外设配置 + ST HAL 库 + Keil MDK 工程）。代码按 `BSP/`（硬件封装）/ `Algo/`（纯算法）/ `App/`（应用逻辑）分层，Algo 与 App 不依赖 HAL，可在宿主机直接测试。
 
 ## 核心功能
 
@@ -24,8 +24,10 @@
 
 | 路径 | 说明 |
 |---|---|
-| `App/` | 纯逻辑层，不依赖 HAL：`control`、`flight_state`、`protocol`、`rc_map`、`mixer`、`pid`、`fc_config` |
-| `Core/` | CubeMX 生成的外设初始化与 `main.c`；`main.c` 只组装传感器快照、调用 `control_step()` 并写 PWM |
+| `BSP/` | 硬件封装：`bsp_imu`（含陀螺标定）、`bsp_rc`、`bsp_motor`、`bsp_time`（TIM1 1kHz 节拍）、`bsp_watchdog`（IWDG），是 App 与驱动之间的唯一入口 |
+| `Algo/` | 纯算法，不依赖 HAL：`pid`、`mixer`、`gyro_cal` |
+| `App/` | 应用逻辑，不依赖 HAL：`fc_ctrl`、`fc_state`、`fc_telemetry`、`rc_parser`、`rc_map`、`scheduler`、`fc_config`；层间以 `imu_data_t` / `rc_input_t` / `ctrl_out_t` 结构体传参 |
+| `Core/` | CubeMX 生成的外设初始化与 `main.c`；`main.c` 只做初始化和主循环调度，不直接碰 NRF/DMP/TIM2 细节 |
 | `Drivers_Custom/` | 自有驱动：`nrf24l01/`、`mpu6050/`（含软件 I2C） |
 | `ThirdParty/invensense/` | InvenSense DMP 第三方驱动，许可说明见该目录 README |
 | `Drivers/` | ST HAL 与 CMSIS |
@@ -45,7 +47,7 @@ make check
 
 当前验收（宿主机实测）：
 
-- 44 个单元测试通过，覆盖 PID、摇杆映射、协议、混控、解锁状态机和控制保护
+- 56 个单元测试通过，覆盖 PID、摇杆映射、协议 v2 解析与单比特翻转穷举、混控、解锁状态机、控制保护、遥测格式化、调度器速率/丢弃、Idle Gate、故障禁止解锁和陀螺标定
 - 混控 property 检查 758,131 组油门与三轴输出组合，四路输出全部在 `[0, 999]`
 - 560 tick 行为回放与重构前基线 `a7dd2b6` 逐拍一致，包含解锁、姿态响应、倾角保护、失效保护、PID 在线更新和遥控超时
 
@@ -64,16 +66,17 @@ Keil MDK 仍可打开 `MDK-ARM/flydragon.uvprojx`（器件 STM32F103C8，ARMCC V
 
 ## 架构演进方向（Roadmap）
 
-1. **分层解耦**：继续将驱动封装为 `bsp_imu` / `bsp_rc` / `bsp_motor`，纯算法层保留 `pid` / `mixer`，应用层演进为 `fc_state` / `fc_ctrl` / `fc_telemetry`。
-2. **确定性多速率调度**：启用已配置的 `TIM1`（1kHz）作为节拍时基替代 `HAL_Delay(10)`，按 200Hz（内环+混控）/ 100Hz（外环与安全仲裁）/ 50Hz（遥控）/ 10Hz（LED 与遥测）分频调度。
-3. **纵深安全加固**：增加低油门怠速保护（防止去饱和抬高油门）、硬件看门狗（IWDG）、IMU 启动自检与零偏标定闸门；解锁持续确认，上锁立即生效。
-4. **协议规范化**：无线帧增加帧头、序号、开关位与 CRC16 校验，Roll/Pitch 与 Yaw 参数分离。配置已集中到 `App/fc_config.h`，`flydragon.ioc` 中 `TIM2.Prescaler=179` 已同步。
+1. **分层解耦**：`BSP/` / `Algo/` / `App/` 分层已落地（阶段 2B），后续新功能按层归位，不再往 `main.c` 堆逻辑。
+2. **确定性多速率调度**：已落地（阶段 3）。TIM1 1kHz 节拍，200Hz 内环+混控 / 100Hz 外环与安全仲裁 / 50Hz 遥控 / 10Hz 遥测；过期任务丢弃不补跑并计 deadline miss。200Hz 为调度目标，实机 WCET 未测。
+3. **纵深安全加固**：已落地（阶段 3）。低油门 Idle Gate（固定怠速、积分冻结、迟滞 1050/1100）、IWDG 约 500ms 名义（控制任务推进才喂狗）、初始化/陀螺标定失败禁止解锁；解锁持续确认 1.5s，上锁立即生效。
+4. **协议规范化**：已落地（阶段 4）。32 字节帧：magic、序号、四通道、开关位、分轴调参、CRC16-CCITT；通道范围收紧到 900..2100。发射端同步升级，规格见 [docs/protocol-v2.md](docs/protocol-v2.md)。
 5. **工程化与单测**：`arm-none-eabi-gcc` Makefile、CI 和宿主机单元测试已落地，后续随调度、安全和协议阶段继续扩展用例。
 
 ## 文档与注意事项
 
 - [docs/重构升级方案.md](docs/重构升级方案.md)：路线 A 分阶段计划、已确认约束和后续验收
+- [docs/protocol-v2.md](docs/protocol-v2.md)：无线协议 v2 帧格式与发射端实现说明
 - [项目分析与优化方案.md](项目分析与优化方案.md)：历史问题分析与逐文件复核记录，旧路径和行号不代表当前代码
 - **解锁 / 上锁动作**：油门最低 + 偏航最左保持 1.5s 解锁；油门最低 + 偏航最右手动上锁。
-- 主循环周期 10ms（`HAL_Delay(10)`），PID 的 dt 由 DWT 周期计数器实测；`printf` 重定向到 USART1。
+- 主循环由 TIM1 1kHz 节拍调度（200/100/50/10Hz），内环 dt 由 DWT 周期计数器实测；`printf` 重定向到 USART1，遥测 10Hz 输出。
 - 控制参数默认值、混控符号、解锁手势、保护阈值和 PWM 频率在阶段 1 重构中保持不变。
