@@ -28,10 +28,12 @@ for path in ROOT.rglob("*"):
         if "local-artifacts" in path.parts or ".git" in path.parts:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
-        check(
-            "flight_config.h" not in text,
-            f"stale flight_config.h reference in {path.relative_to(ROOT)}",
-        )
+        for stale in ("flight_config.h", '"control.h"', '"flight_state.h"',
+                      '"protocol.h"'):
+            check(
+                stale not in text,
+                f"stale {stale} reference in {path.relative_to(ROOT)}",
+            )
 
 keil_project = ROOT / "MDK-ARM/flydragon.uvprojx"
 keil_root = ET.parse(keil_project).getroot()
@@ -47,7 +49,7 @@ for element in keil_root.iter("FilePath"):
         keil_c_sources.add(str(resolved.relative_to(ROOT.resolve())))
 
 makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-make_c_sources = set(re.findall(r"(?m)^\s*((?:App|Core|Drivers|Drivers_Custom|ThirdParty)/[^\s\\]+\.c)\s*\\?$", makefile))
+make_c_sources = set(re.findall(r"(?m)^\s*((?:Algo|App|BSP|Core|Drivers|Drivers_Custom|ThirdParty)/[^\s\\]+\.c)\s*\\?$", makefile))
 check(
     make_c_sources == keil_c_sources,
     "Makefile/Keil C source mismatch: "

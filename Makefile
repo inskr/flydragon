@@ -20,12 +20,20 @@ SIZE := $(CROSS_COMPILE)size
 # Owned code is held to -Wall -Wextra -Werror. Vendor HAL/CMSIS/InvenSense
 # warnings are isolated with -w so they cannot hide warnings in owned code.
 OWNED_SOURCES := \
-	App/control.c \
-	App/flight_state.c \
-	App/mixer.c \
-	App/pid.c \
-	App/protocol.c \
+	Algo/gyro_cal.c \
+	Algo/mixer.c \
+	Algo/pid.c \
+	App/fc_ctrl.c \
+	App/fc_state.c \
+	App/fc_telemetry.c \
 	App/rc_map.c \
+	App/rc_parser.c \
+	App/scheduler.c \
+	BSP/bsp_imu.c \
+	BSP/bsp_motor.c \
+	BSP/bsp_rc.c \
+	BSP/bsp_time.c \
+	BSP/bsp_watchdog.c \
 	Core/Src/gpio.c \
 	Core/Src/main.c \
 	Core/Src/spi.c \
@@ -72,7 +80,9 @@ CPPFLAGS := \
 	-DUSE_HAL_DRIVER \
 	-DSTM32F103xB \
 	-ICore/Inc \
+	-IAlgo \
 	-IApp \
+	-IBSP \
 	-IDrivers_Custom/mpu6050 \
 	-IDrivers_Custom/nrf24l01 \
 	-IThirdParty/invensense \

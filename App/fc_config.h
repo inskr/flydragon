@@ -10,7 +10,7 @@
 
 /* RC input range and mapping. */
 #define FLIGHT_RC_RAW_MIN          900U
-#define FLIGHT_RC_RAW_MAX          3100U
+#define FLIGHT_RC_RAW_MAX          2100U
 #define FLIGHT_RC_THROTTLE_MIN     1000U
 #define FLIGHT_RC_THROTTLE_MAX     2000U
 #define FLIGHT_RC_MID              1500.0f

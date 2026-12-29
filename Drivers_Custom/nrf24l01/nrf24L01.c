@@ -18,7 +18,7 @@ void NRF24L01_SPI_Init(void)
 //初始化24L01的IO口
 void NRF24L01_Init(void)
 {
-    GPIO_InitTypeDef GPIO_Initure;
+    GPIO_InitTypeDef GPIO_Initure = {0};
     __HAL_RCC_GPIOA_CLK_ENABLE();			//开启GPIOA时钟
 //    __HAL_RCC_GPIOB_CLK_ENABLE();			//开启GPIOB时钟
     
@@ -30,7 +30,8 @@ void NRF24L01_Init(void)
 	
 	//GPIOA.4上拉输入
 		GPIO_Initure.Pin=NRF24L01_IRQ_PIN;							//PA4
-		GPIO_Initure.Mode=GPIO_MODE_INPUT;      	//输入
+		GPIO_Initure.Mode=GPIO_MODE_INPUT;
+		GPIO_Initure.Pull=GPIO_PULLUP;      	//输入
 		HAL_GPIO_Init(GPIOA,&GPIO_Initure);     	//初始化
 			
 //		MX_SPI2_Init();    		              			//初始化SPI2
@@ -174,7 +175,6 @@ uint8_t NRF24L01_Write_Buf(uint8_t reg, uint8_t *pBuf, uint8_t len)
 uint8_t NRF24L01_TxPacket(uint8_t *txbuf)
 {
 	uint8_t sta;
-	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spi速度为4.0Mhz（24L01的最大SPI时钟为10Mhz） 
 	NRF24L01_CE_LOW();
   NRF24L01_Write_Buf(WR_TX_PLOAD,txbuf,TX_PLOAD_WIDTH);//写数据到TX BUF  32个字节
  	NRF24L01_CE_HIGH();//启动发送	 
@@ -205,13 +205,11 @@ uint8_t NRF24L01_TxPacket(uint8_t *txbuf)
 uint8_t NRF24L01_RxPacket(uint8_t *rxbuf)
 {
 	uint8_t sta;		
-  SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spi速度为4.0Mhz（24L01的最大SPI时钟为10Mhz） 
 	sta=NRF24L01_Read_Reg(STATUS);  //读取状态寄存器的值    	 
 	NRF24L01_Write_Reg(NRF_WRITE_REG+STATUS,sta); //清除TX_DS或MAX_RT中断标志
 	if(sta&RX_OK)//接收到数据
 	{
 		NRF24L01_Read_Buf(RD_RX_PLOAD,rxbuf,RX_PLOAD_WIDTH);//读取数据
-		NRF24L01_Write_Reg(FLUSH_RX,0xff);//清除RX FIFO寄存器 
 		return 0; 
 	}	   
 	return 1;//没收到任何数据
@@ -226,6 +224,7 @@ uint8_t NRF24L01_RxPacket(uint8_t *rxbuf)
   */ 
 void NRF24L01_RX_Mode(void)
 {
+	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spi速度为4.0Mhz（24L01的最大SPI时钟为10Mhz）
 	NRF24L01_CE_LOW();	  
   NRF24L01_Write_Reg(NRF_WRITE_REG+CONFIG, 0x0F);//配置基本工作模式的参数;PWR_UP,EN_CRC,16BIT_CRC 
   NRF24L01_Write_Reg(NRF_WRITE_REG+EN_AA,0x01);    //使能通道0的自动应答    
@@ -249,7 +248,8 @@ void NRF24L01_RX_Mode(void)
   *           
   */ 
 void NRF24L01_TX_Mode(void)
-{														 
+{
+	SPI2_SetSpeed(SPI_BAUDRATEPRESCALER_8); //spi速度为4.0Mhz（24L01的最大SPI时钟为10Mhz）
 	NRF24L01_CE_LOW();	    
   NRF24L01_Write_Buf(NRF_WRITE_REG+TX_ADDR,(uint8_t*)TX_ADDRESS,TX_ADR_WIDTH);//写TX节点地址 
   NRF24L01_Write_Buf(NRF_WRITE_REG+RX_ADDR_P0,(uint8_t*)RX_ADDRESS,RX_ADR_WIDTH); //设置TX节点地址,主要为了使能ACK	  

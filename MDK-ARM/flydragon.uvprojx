@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F103xB</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;../App;../Drivers_Custom/nrf24l01;../Drivers_Custom/mpu6050;../ThirdParty/invensense</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;../Algo;../App;../BSP;../Drivers_Custom/nrf24l01;../Drivers_Custom/mpu6050;../ThirdParty/invensense</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -532,62 +532,77 @@
           </Files>
         </Group>
         <Group>
-          <GroupName>App</GroupName>
+          <GroupName>Algo</GroupName>
           <Files>
             <File>
-              <FileName>control.c</FileName>
+              <FileName>mixer.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\App\control.c</FilePath>
+              <FilePath>..\Algo\mixer.c</FilePath>
             </File>
             <File>
-              <FileName>control.h</FileName>
+              <FileName>mixer.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\App\control.h</FilePath>
+              <FilePath>..\Algo\mixer.h</FilePath>
             </File>
+            <File>
+              <FileName>pid.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Algo\pid.c</FilePath>
+            </File>
+            <File>
+              <FileName>pid.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Algo\pid.h</FilePath>
+            </File>
+            <File>
+              <FileName>gyro_cal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Algo\gyro_cal.c</FilePath>
+            </File>
+            <File>
+              <FileName>gyro_cal.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Algo\gyro_cal.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>App</GroupName>
+          <Files>
             <File>
               <FileName>fc_config.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\App\fc_config.h</FilePath>
             </File>
             <File>
-              <FileName>flight_state.c</FileName>
+              <FileName>fc_ctrl.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\App\flight_state.c</FilePath>
+              <FilePath>..\App\fc_ctrl.c</FilePath>
             </File>
             <File>
-              <FileName>flight_state.h</FileName>
+              <FileName>fc_ctrl.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\App\flight_state.h</FilePath>
+              <FilePath>..\App\fc_ctrl.h</FilePath>
             </File>
             <File>
-              <FileName>mixer.c</FileName>
+              <FileName>fc_state.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\App\mixer.c</FilePath>
+              <FilePath>..\App\fc_state.c</FilePath>
             </File>
             <File>
-              <FileName>mixer.h</FileName>
+              <FileName>fc_state.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\App\mixer.h</FilePath>
+              <FilePath>..\App\fc_state.h</FilePath>
             </File>
             <File>
-              <FileName>pid.c</FileName>
+              <FileName>fc_telemetry.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\App\pid.c</FilePath>
+              <FilePath>..\App\fc_telemetry.c</FilePath>
             </File>
             <File>
-              <FileName>pid.h</FileName>
+              <FileName>fc_telemetry.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\App\pid.h</FilePath>
-            </File>
-            <File>
-              <FileName>protocol.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\App\protocol.c</FilePath>
-            </File>
-            <File>
-              <FileName>protocol.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\App\protocol.h</FilePath>
+              <FilePath>..\App\fc_telemetry.h</FilePath>
             </File>
             <File>
               <FileName>rc_map.c</FileName>
@@ -598,6 +613,81 @@
               <FileName>rc_map.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\App\rc_map.h</FilePath>
+            </File>
+            <File>
+              <FileName>rc_parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\App\rc_parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>rc_parser.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\App\rc_parser.h</FilePath>
+            </File>
+            <File>
+              <FileName>scheduler.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\App\scheduler.c</FilePath>
+            </File>
+            <File>
+              <FileName>scheduler.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\App\scheduler.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>BSP</GroupName>
+          <Files>
+            <File>
+              <FileName>bsp_imu.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_imu.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_imu.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_imu.h</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_motor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_motor.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_motor.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_motor.h</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_rc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_rc.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_rc.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_rc.h</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_time.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_time.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_time.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_time.h</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_watchdog.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_watchdog.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_watchdog.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_watchdog.h</FilePath>
             </File>
           </Files>
         </Group>

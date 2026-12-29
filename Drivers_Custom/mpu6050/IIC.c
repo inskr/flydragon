@@ -39,7 +39,7 @@ void IIC_GPIO_Init(void);
 */
 static void IIC_Delay(void)
 {
-    uint8_t i;
+    volatile uint8_t i;
 
     /*��
      	�����ʱ����ͨ��������AX-Pro�߼������ǲ��Եõ��ġ�
@@ -236,7 +236,7 @@ void IIC_NAck(void)
 */
 void IIC_GPIO_Init(void)
 {
-    GPIO_InitTypeDef GPIO_InitStructure;
+    GPIO_InitTypeDef GPIO_InitStructure = {0};
 
     RCC_IIC_ENABLE;	/* ��GPIOʱ�� */
 

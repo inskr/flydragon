@@ -11,18 +11,21 @@
  * Without an argument it prints the CSV instead of comparing.
  */
 
-#include "control.h"
+#include "fc_ctrl.h"
+#include "rc_parser.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-static control_ctx_t control;
-static sensor_snapshot_t sensor;
+static fc_ctrl_ctx_t control;
+static imu_data_t sensor;
 static uint32_t now_ms;
 static int motor[4];
 static FILE *fixture;
 static int mismatches;
+
+static uint8_t replay_seq;
 
 static void send_frame(uint16_t throttle,
                        uint16_t roll_channel,
@@ -30,18 +33,32 @@ static void send_frame(uint16_t throttle,
                        uint16_t yaw_channel,
                        const uint8_t pid[6])
 {
-    uint8_t buf[PROTOCOL_FRAME_SIZE] = {0};
-    uint16_t channel[4] = {throttle, roll_channel, pitch_channel, yaw_channel};
+    static const rc_tune_axis_t axes[5] = {
+        RC_TUNE_RATE_ROLL, RC_TUNE_RATE_PITCH, RC_TUNE_RATE_YAW,
+        RC_TUNE_ANGLE_ROLL, RC_TUNE_ANGLE_PITCH
+    };
     int i;
 
-    for (i = 0; i < 4; i++) {
-        buf[2 * i] = (uint8_t)(channel[i] >> 8);
-        buf[2 * i + 1] = (uint8_t)channel[i];
+    for (i = 0; i < 5; i++) {
+        rc_input_t frame;
+        uint8_t buf[RC_FRAME_SIZE];
+
+        memset(&frame, 0, sizeof(frame));
+        frame.seq = replay_seq++;
+        frame.channel[0] = throttle;
+        frame.channel[1] = roll_channel;
+        frame.channel[2] = pitch_channel;
+        frame.channel[3] = yaw_channel;
+        if (pid != NULL) {
+            const uint8_t *src = (i < 3) ? &pid[0] : &pid[3];
+            frame.tune_axis = axes[i];
+            frame.tune_kp = (float)src[0] / 10.0f;
+            frame.tune_ki = (float)src[1] / 10.0f;
+            frame.tune_kd = (float)src[2] / 10.0f;
+        }
+        rc_frame_encode(buf, &frame);
+        (void)fc_ctrl_on_rc_frame(&control, buf, now_ms);
     }
-    if (pid != NULL) {
-        memcpy(&buf[8], pid, 6);
-    }
-    (void)control_on_rc_frame(&control, buf, now_ms);
 }
 
 static void check_line(const char *actual)
@@ -68,12 +85,12 @@ static void tick(int index, int send_imu, int run_state_task)
     char line[128];
 
     if (send_imu) {
-        control_on_imu(&control, now_ms);
+        fc_ctrl_on_imu(&control, now_ms);
     }
     if (run_state_task) {
-        control_state_task(&control, now_ms, sensor.roll_deg, sensor.pitch_deg);
+        fc_ctrl_state_task(&control, now_ms, 100U, sensor.roll_deg, sensor.pitch_deg);
     }
-    control_step(&control, &sensor, 0.01f, now_ms, motor);
+    fc_ctrl_step(&control, &sensor, 0.01f, now_ms, motor);
 
     (void)snprintf(line, sizeof(line), "%d,%u,%d,%d,%d,%d,%d\n",
                    index, (unsigned int)now_ms, (int)control.flight.state,
@@ -102,7 +119,10 @@ int main(int argc, char **argv)
         }
     }
 
-    control_init(&control);
+    fc_ctrl_init(&control);
+    /* Baseline predates the Idle Gate; replay verifies the legacy path.
+     * Gate behaviour has its own unit tests. */
+    control.idle_gate_enabled = false;
     memset(&sensor, 0, sizeof(sensor));
     check_line("tick,now_ms,state,m1,m2,m3,m4\n");
 
